@@ -113,6 +113,11 @@ npm run model   # name and address model into models/ner/, needs Python, see doc
 Then load the folder in `chrome://extensions`. The welcome page opens: add a few words to the
 dictionary and press "Test it yourself".
 
+## Questions and bug reports
+
+Telegram group [t.me/velami_pro](https://t.me/velami_pro), in English, Italian or Russian, or
+[GitHub issues](https://github.com/viatech-labs/velami/issues). Security reports: see [SECURITY.md](SECURITY.md).
+
 ## Sites
 
 ChatGPT, Claude, Gemini and Perplexity work out of the box. Copilot, DeepSeek, Mistral Le Chat

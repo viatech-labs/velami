@@ -159,6 +159,7 @@ function footer(t, lang, home = '') {
       <a href="${home}#faq">${esc(t.nav.faq)}</a>
 ${lang === 'it' ? `      <a href="/it/${STUDI.path}">${esc(STUDI.footer)}</a>\n` : ''}      <a href="/${lang}/privacy">${esc(t.footer.privacy)}</a>
       <a href="${REPO}">${esc(t.footer.source)}</a>
+      <a href="https://t.me/velami_pro">Telegram</a>
       <a href="mailto:${MAIL}">${MAIL}</a>
     </nav>
     <p class="foot-meta">${esc(t.footer.made)} <a href="https://via-tech.org">Via-Tech</a> · AGPL-3.0 · v${VERSION} · ${esc(t.footer.clean)}</p>
