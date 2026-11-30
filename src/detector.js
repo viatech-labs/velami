@@ -391,19 +391,22 @@
     const cacheKey = (stem ? '~' : '') + term;
     let hit = dictCache.get(cacheKey);
     if (hit) return hit;
-    let probe = '';
-    const parts = term.split(/\s+/).map((w, i) => {
+    const bases = [];
+    const parts = term.split(/\s+/).map((w) => {
       let base = w;
       const cyr = /[А-Яа-яЁё]/.test(w) && w.length >= 4;
       if (cyr && stem) {
         const cut = base.replace(CYR_STEM, '');
         if (cut.length >= 3) base = cut;
       }
-      if (i === 0) probe = (/^[\p{L}\p{N}]+/u.exec(base.toLowerCase()) || [''])[0];
+      bases.push(base);
       return reEsc(base).replace(/[«»"„“”]/g, '[«»"„“”]') + (cyr ? CYR_ENDINGS : '');
     });
     const src = '(?<![\\p{L}\\p{N}])' + parts.join('\\s+') + '(?![\\p{L}\\p{N}])';
-    hit = { sticky: new RegExp(src, 'iuy'), probe, get re() { return this.global || (this.global = new RegExp(src, 'giu')); } };
+    /* probes: слова термина (буквы и цифры, нижний регистр) для дерева указателя; «S.r.l.» даёт
+       три слова, как и в тексте. */
+    const probes = bases.join(' ').toLowerCase().match(WORD_RUN) || [];
+    hit = { sticky: new RegExp(src, 'iuy'), probes, get re() { return this.global || (this.global = new RegExp(src, 'giu')); } };
     if (dictCache.size > 20000) dictCache.clear();
     dictCache.set(cacheKey, hit);
     return hit;
@@ -462,37 +465,51 @@
       else if (entry.column) f.source = 'column';
       out.push(f);
     };
-    const index = new Map();
+    /* Дерево по словам термина: тысячи терминов с общим началом («ООО «Фирма …»», «Società Numero …»)
+       не собираются в одну корзину, у каждого слова текста перебираются только ветви, которые им
+       продолжаются. Регулярное выражение термина проверяет уже найденное место: окончания, кавычки,
+       точки в «S.r.l.». */
+    const root = new Map();
     let m;
     for (const entry of dictionary) {
       const term = String(entry.term || '').trim();
       if (term.length < 2) continue;
       const type = DICT_TYPES.includes(entry.type) ? entry.type : 'CUSTOM';
       const hit = dictRegex(term, auto);
-      if (fast && hit.probe) {
-        const list = index.get(hit.probe);
-        const item = { entry, type, term, sticky: hit.sticky };
-        if (list) list.push(item); else index.set(hit.probe, [item]);
+      if (fast && hit.probes.length) {
+        let node = null;
+        let children = root;
+        for (const p of hit.probes) {
+          node = children.get(p);
+          if (!node) children.set(p, (node = { items: null, next: null }));
+          children = node.next || (node.next = new Map());
+        }
+        (node.items || (node.items = [])).push({ entry, type, term, sticky: hit.sticky });
         continue;
       }
       const re = hit.re;
       re.lastIndex = 0;
       while ((m = re.exec(text))) push(entry, type, term, m);
     }
-    if (!index.size) return out;
-    /* Один проход по словам текста: у каждого слова ищутся термины, которые с него начинаются. */
+    if (!root.size) return out;
+    const words = [];
     WORD_RUN.lastIndex = 0;
     let w;
-    while ((w = WORD_RUN.exec(lower))) {
-      for (const key of probeKeys(w[0])) {
-        const list = index.get(key);
-        if (!list) continue;
-        for (const it of list) {
-          it.sticky.lastIndex = w.index;
+    while ((w = WORD_RUN.exec(lower))) words.push(w[0], w.index);
+    const walk = (node, i, at) => {
+      if (node.items) {
+        for (const it of node.items) {
+          it.sticky.lastIndex = at;
           if ((m = it.sticky.exec(text))) push(it.entry, it.type, it.term, m);
         }
       }
-    }
+      if (!node.next || i >= words.length) return;
+      for (const key of probeKeys(words[i])) {
+        const child = node.next.get(key);
+        if (child) walk(child, i + 2, at);
+      }
+    };
+    for (let i = 0; i < words.length; i += 2) walk({ items: null, next: root }, i, words[i + 1]);
     return out;
   }
 

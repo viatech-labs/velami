@@ -360,4 +360,17 @@ test('словарь на тысячи терминов и длинная таб
   assert.equal(found.length, 3000);
   assert.ok(found.every((f) => f.source === 'column'), 'значение колонки важнее общего правила формы');
   assert.ok(ms < 1500, 'второй проход ' + Math.round(ms) + ' мс');
+  /* Общее начало у всех терминов: «ООО «Фирма …»» в 3000 строк, в тексте термин в других кавычках. */
+  const ru = [];
+  for (let i = 0; i < 3000; i++) ru.push({ term: `ООО «Фирма ${i}»`, type: 'ORG', column: true });
+  const ruText = ru.map((d, i) => `${d.term}\tМосква\t${i}`).join('\n') + '\nПлатёж от ООО "Фирма 7" получен.';
+  PG.detect(ruText, { dictionary: ru });
+  const t1 = performance.now();
+  const ruFound = PG.detect(ruText, { dictionary: ru });
+  const ruMs = performance.now() - t1;
+  assert.equal(ruFound.length, 3001);
+  assert.equal(ruFound.at(-1).value, 'ООО "Фирма 7"');
+  assert.equal(ruFound.at(-1).source, 'column');
+  assert.equal(ruFound.at(-1).id, ruFound[7].id, 'кавычки не меняют метку');
+  assert.ok(ruMs < 1500, 'русский проход ' + Math.round(ruMs) + ' мс');
 });
